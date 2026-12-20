@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -22,38 +23,28 @@ button{padding:0 20px;border:0;border-radius:10px;background:#00cce8;color:#0013
 <body>
 <header>
 <h1>ULTRON AI</h1>
-<p>GEMINI SYSTEM ONLINE</p>
+<p>GEMINI SYSTEM ONLINE | MEMORY ACTIVE</p>
 </header>
-<div id="chat">
-<div class="msg ai">नमस्ते! मैं ULTRON AI हूँ। आप मुझसे कुछ भी पूछ सकते हैं।</div>
-</div>
+<div id="chat"></div>
 <form id="form">
 <input id="message" placeholder="Ask ULTRON anything..." autocomplete="off" required>
-<button type="submit">SEND</button>
-</form>
+<button type="button" id="mic">🎤 MIC</button>
+<button type="button" id="wake">WAKE: OFF</button>
+<button type="submit">SEND</button></form>
 <script>
 const chat=document.getElementById('chat');
 const input=document.getElementById('message');
 const form=document.getElementById('form');
-form.addEventListener('submit',async e=>{
-e.preventDefault();
-const message=input.value.trim();
-if(!message)return;
-addMessage(message,'user');
-input.value='';
-const loading=addMessage('सोच रहा हूँ...','ai');
+
+let history=[];
 try{
-const response=await fetch('/api/chat',{
-method:'POST',
-headers:{'Content-Type':'application/json'},
-body:JSON.stringify({message,history:[]})
-});
-const data=await response.json();
-loading.textContent=data.reply||data.response||data.error||'कोई जवाब नहीं मिला।';
-}catch(error){
-loading.textContent='Server से संपर्क नहीं हो पाया।';
+history=JSON.parse(localStorage.getItem('ultron_history')||'[]');
+}catch(e){history=[];}
+
+function saveHistory(){
+localStorage.setItem('ultron_history',JSON.stringify(history));
 }
-});
+
 function addMessage(text,type){
 const div=document.createElement('div');
 div.className='msg '+type;
@@ -62,6 +53,130 @@ chat.appendChild(div);
 chat.scrollTop=chat.scrollHeight;
 return div;
 }
+
+if(history.length){
+history.forEach(item=>{
+addMessage(item.content,item.role==='user'?'user':'ai');
+});
+}else{
+addMessage('नमस्ते! मैं ULTRON AI हूँ। आप मुझसे कुछ भी पूछ सकते हैं।','ai');
+}
+const mic=document.getElementById('mic');
+
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+
+if(SpeechRecognition){
+const recognition=new SpeechRecognition();
+let wakeEnabled=false;
+let waitingForCommand=false;
+recognition.interimResults=false;
+recognition.lang='en-IN';
+recognition.continuous=false;
+0
+mic.addEventListener('click',()=>{
+wakeEnabled=false;
+waitingForCommand=false;
+recognition.continuous=false;
+recognition.start();
+});
+
+
+recognition.onend=()=>{
+if(wakeEnabled){
+setTimeout(()=>{
+try{
+recognition.start();
+}catch(e){}
+},500);
+}
+};
+const wake=document.getElementById('wake');
+
+wake.addEventListener('click',()=>{
+wakeEnabled=!wakeEnabled;
+waitingForCommand=false;
+
+if(wakeEnabled){
+recognition.continuous=true;
+wake.textContent='WAKE: ON';
+try{
+recognition.start();
+}catch(e){}
+addMessage('ULTRON अब Hey ULTRON सुन रहा है।','ai');
+}else{
+recognition.continuous=false;
+wake.textContent='WAKE: OFF';
+recognition.stop();
+addMessage('Wake Word बंद है।','ai');
+}
+});
+recognition.onresult=(event)=>{
+const transcript=event.results[event.results.length-1][0].transcript.trim();
+0
+if(!wakeEnabled){
+input.value=transcript;
+form.requestSubmit();
+return;
+}
+
+if(!waitingForCommand){
+if(/hey\s*ultron|hey\s*ultra\s*on|हे\s*अल्ट्रॉन/i.test(transcript)){
+waitingForCommand=true;
+addMessage('जी, मैं सुन रहा हूँ।','ai');
+const question=transcript.replace(/hey\s*ultron|hey\s*ultra\s*on|हे\s*अल्ट्रॉन/i,'').trim();
+if(question){
+input.value=question;
+waitingForCommand=false;
+form.requestSubmit();
+}
+}
+}else{
+input.value=transcript;
+waitingForCommand=false;
+form.requestSubmit();
+}
+};
+recognition.onerror=()=>{
+addMessage('आवाज़ पहचानने में समस्या हुई।','ai');
+};
+}else{
+mic.disabled=true;
+mic.textContent='MIC NOT SUPPORTED';
+}
+form.addEventListener('submit',async e=>{
+e.preventDefault();
+const message=input.value.trim();
+if(!message)return;
+
+addMessage(message,'user');
+history.push({role:'user',content:message});
+saveHistory();
+
+input.value='';
+const loading=addMessage('सोच रहा हूँ...','ai');
+
+try{
+const response=await fetch('/api/chat',{
+method:'POST',
+headers:{'Content-Type':'application/json'},
+body:JSON.stringify({message,history:history.slice(0,-1)})
+});
+const data=await response.json();
+const reply=data.reply||data.response||data.error||'कोई जवाब नहीं मिला।';
+loading.textContent=reply;
+const speech=new SpeechSynthesisUtterance(reply);
+speech.lang='hi-IN';
+speech.rate=1;
+window.speechSynthesis.speak(speech);
+history.push({role:'model',content:reply});
+saveHistory();
+}catch(error){
+loading.textContent='Server से संपर्क नहीं हो पाया।';
+}
+});
 </script>
 </body>
 </html>
+0>
+0
+
