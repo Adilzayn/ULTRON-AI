@@ -1,42 +1,73 @@
 
+
 <!DOCTYPE html>
-<html lang="en">
+<html lang="hi">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>ULTRON AI</title>
 <style>
 *{box-sizing:border-box}
-body{margin:0;background:#050b16;color:#eafaff;font-family:Arial,sans-serif;display:flex;flex-direction:column;height:100vh}
-header{padding:20px;text-align:center;border-bottom:1px solid #00d9ff55;color:#00e5ff}
-header h1{margin:0;letter-spacing:5px}
-header p{font-size:11px;color:#70bccc;letter-spacing:2px}
+body{
+margin:0;background:#030711;color:#eafaff;
+font-family:Arial,sans-serif;display:flex;
+flex-direction:column;height:100vh
+}
+header{
+padding:20px;text-align:center;
+border-bottom:1px solid #ff174455;color:#ff263d
+}
+header h1{margin:0;letter-spacing:6px}
+header p{font-size:11px;color:#ff8290;letter-spacing:2px}
 #chat{flex:1;overflow-y:auto;padding:18px}
-.msg{padding:13px 15px;margin:12px 0;border-radius:13px;max-width:85%;line-height:1.5;white-space:pre-wrap}
-.user{background:#12364a;margin-left:auto;border:1px solid #00cfff55}
-.ai{background:#101e30;border:1px solid #00d9ff55}
-form{display:flex;gap:8px;padding:12px;background:#091321}
-input{flex:1;min-width:0;padding:14px;border-radius:10px;border:1px solid #00d9ff66;background:#101e30;color:white;font-size:16px}
-button{padding:0 20px;border:0;border-radius:10px;background:#00cce8;color:#00131a;font-weight:bold}
+.msg{
+padding:13px 15px;margin:12px 0;
+border-radius:13px;max-width:85%;
+line-height:1.5;white-space:pre-wrap
+}
+.user{background:#162d45;margin-left:auto}
+.ai{background:#151827;border:1px solid #ff263d66}
+form{display:flex;gap:7px;padding:10px;background:#080d19}
+input{
+flex:1;min-width:0;padding:13px;
+border-radius:10px;border:1px solid #ff263d66;
+background:#111827;color:white;font-size:15px
+}
+button{
+padding:12px;border:0;border-radius:9px;
+background:#e51b35;color:white;font-weight:bold
+}
+#mic,#wake{background:#252b3b}
 </style>
 </head>
 <body>
+
 <header>
 <h1>ULTRON AI</h1>
-<p>GEMINI SYSTEM ONLINE | MEMORY ACTIVE</p>
+<p>DARK VOICE SYSTEM | GEMINI ONLINE</p>
 </header>
+
 <div id="chat"></div>
+
 <form id="form">
-<input id="message" placeholder="Ask ULTRON anything..." autocomplete="off" required>
-<button type="button" id="mic">🎤 MIC</button>
+<input id="message" placeholder="Command ULTRON..." autocomplete="off" required>
+<button type="button" id="mic">🎤</button>
 <button type="button" id="wake">WAKE: OFF</button>
-<button type="submit">SEND</button></form>
+<button type="submit">SEND</button>
+</form>
+
 <script>
 const chat=document.getElementById('chat');
 const input=document.getElementById('message');
 const form=document.getElementById('form');
+const mic=document.getElementById('mic');
+const wake=document.getElementById('wake');
 
 let history=[];
+let wakeEnabled=false;
+let waitingForCommand=false;
+let recognition=null;
+
 try{
 history=JSON.parse(localStorage.getItem('ultron_history')||'[]');
 }catch(e){history=[];}
@@ -59,60 +90,76 @@ history.forEach(item=>{
 addMessage(item.content,item.role==='user'?'user':'ai');
 });
 }else{
-addMessage('नमस्ते! मैं ULTRON AI हूँ। आप मुझसे कुछ भी पूछ सकते हैं।','ai');
+addMessage('नमस्ते! मैं ULTRON AI हूँ। आदेश दीजिए।','ai');
 }
-const mic=document.getElementById('mic');
+let currentAudio = null;
 
-const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+async function speak(text) {
+  try {
+    if (currentAudio) {
+      currentAudio.pause();
+      currentAudio = null;
+    }
+
+    const response = await fetch('/api/speak', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ text })
+    });
+
+    if (!response.ok) {
+      throw new Error('ElevenLabs voice failed');
+    }
+
+    const audioBlob = await response.blob();
+    const audioUrl = URL.createObjectURL(audioBlob);
+
+    currentAudio = new Audio(audioUrl);
+
+    currentAudio.onended = () => {
+      URL.revokeObjectURL(audioUrl);
+      currentAudio = null;
+    };
+
+    await currentAudio.play();
+
+  } catch (error) {
+    console.error('Voice error:', error);
+  }
+}
 
 if(SpeechRecognition){
-const recognition=new SpeechRecognition();
-let wakeEnabled=false;
-let waitingForCommand=false;
+
+recognition=new SpeechRecognition();
+recognition.lang='hi-IN';
+recognition.continuous=false;
 recognition.interimResults=false;
-recognition.lang='en-IN';
-recognition.continuous=false;
-0
+
 mic.addEventListener('click',()=>{
-wakeEnabled=false;
-waitingForCommand=false;
-recognition.continuous=false;
-recognition.start();
+try{recognition.start();}catch(e){}
 });
-
-
-recognition.onend=()=>{
-if(wakeEnabled){
-setTimeout(()=>{
-try{
-recognition.start();
-}catch(e){}
-},500);
-}
-};
-const wake=document.getElementById('wake');
 
 wake.addEventListener('click',()=>{
 wakeEnabled=!wakeEnabled;
 waitingForCommand=false;
 
 if(wakeEnabled){
-recognition.continuous=true;
 wake.textContent='WAKE: ON';
-try{
-recognition.start();
-}catch(e){}
-addMessage('ULTRON अब Hey ULTRON सुन रहा है।','ai');
+addMessage('ULTRON सक्रिय है। Hey ULTRON बोलिए।','ai');
+try{recognition.start();}catch(e){}
 }else{
-recognition.continuous=false;
 wake.textContent='WAKE: OFF';
 recognition.stop();
-addMessage('Wake Word बंद है।','ai');
+addMessage('Wake Mode बंद।','ai');
 }
 });
+
 recognition.onresult=(event)=>{
-const transcript=event.results[event.results.length-1][0].transcript.trim();
-0
+const transcript=
+event.results[event.results.length-1][0].transcript.trim();
+
 if(!wakeEnabled){
 input.value=transcript;
 form.requestSubmit();
@@ -120,10 +167,15 @@ return;
 }
 
 if(!waitingForCommand){
-if(/hey\s*ultron|hey\s*ultra\s*on|हे\s*अल्ट्रॉन/i.test(transcript)){
+if(/hey\s*ultron|hey\s*ultra\s*on|ultron|अल्ट्रॉन|अल्ट्रोन/i.test(transcript)){
 waitingForCommand=true;
-addMessage('जी, मैं सुन रहा हूँ।','ai');
-const question=transcript.replace(/hey\s*ultron|hey\s*ultra\s*on|हे\s*अल्ट्रॉन/i,'').trim();
+addMessage('YES SIR! AT YOUR COMMAND.','ai');
+speak('Yes Sir! At Your Command.');
+
+const question=transcript.replace(
+/hey\s*ultron|hey\s*ultra\s*on|हे\s*अल्ट्रॉन|है अल्ट्रॉन/i,''
+).trim();
+
 if(question){
 input.value=question;
 waitingForCommand=false;
@@ -136,15 +188,30 @@ waitingForCommand=false;
 form.requestSubmit();
 }
 };
+
 recognition.onerror=()=>{
-addMessage('आवाज़ पहचानने में समस्या हुई।','ai');
+if(wakeEnabled){
+addMessage('आवाज़ सुनने में समस्या हुई। दोबारा बोलिए।','ai');
+}
 };
+
+recognition.onend=()=>{
+if(wakeEnabled){
+setTimeout(()=>{
+try{recognition.start();}catch(e){}
+},700);
+}
+};
+
 }else{
 mic.disabled=true;
-mic.textContent='MIC NOT SUPPORTED';
+wake.disabled=true;
+mic.textContent='NOT SUPPORTED';
 }
-form.addEventListener('submit',async e=>{
+
+form.addEventListener('submit',async(e)=>{
 e.preventDefault();
+
 const message=input.value.trim();
 if(!message)return;
 
@@ -153,30 +220,37 @@ history.push({role:'user',content:message});
 saveHistory();
 
 input.value='';
-const loading=addMessage('सोच रहा हूँ...','ai');
+const loading=addMessage('ULTRON सोच रहा है...','ai');
 
 try{
 const response=await fetch('/api/chat',{
 method:'POST',
 headers:{'Content-Type':'application/json'},
-body:JSON.stringify({message,history:history.slice(0,-1)})
+body:JSON.stringify({
+message,
+history:history.slice(0,-1)
+})
 });
+
 const data=await response.json();
-const reply=data.reply||data.response||data.error||'कोई जवाब नहीं मिला।';
+
+if(!response.ok){
+throw new Error(data.error||'Server error');
+}
+
+const reply=data.reply||'कोई जवाब नहीं मिला।';
+
 loading.textContent=reply;
-const speech=new SpeechSynthesisUtterance(reply);
-speech.lang='hi-IN';
-speech.rate=1;
-window.speechSynthesis.speak(speech);
+speak(reply);
+
 history.push({role:'model',content:reply});
 saveHistory();
+
 }catch(error){
-loading.textContent='Server से संपर्क नहीं हो पाया।';
+loading.textContent='Server से संपर्क नहीं हो पाया: '+error.message;
 }
 });
 </script>
 </body>
 </html>
-0>
-0
 

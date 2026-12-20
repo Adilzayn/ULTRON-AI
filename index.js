@@ -72,7 +72,52 @@ async function startServer() {
       });
     }
   });
+app.post("/api/speak", async (req, res) => {
+  try {
+    const { text } = req.body;
 
+    if (!process.env.ELEVENLABS_API_KEY) {
+      return res.status(500).json({ error: "ElevenLabs API key missing" });
+    }
+
+    if (!text) {
+      return res.status(400).json({ error: "Text required" });
+    }
+
+    const response = await fetch(
+      "https://api.elevenlabs.io/v1/text-to-speech/7b9mYhmnp0y2qSH1FnBL?output_format=mp3_44100_128",
+      {
+        method: "POST",
+        headers: {
+          "xi-api-key": process.env.ELEVENLABS_API_KEY,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          text: String(text),
+          model_id: "eleven_multilingual_v2"
+        })
+      }
+    );
+
+    if (!response.ok) {
+      const error = await response.text();
+      console.error("ElevenLabs error:", error);
+      return res.status(response.status).json({
+        error: "Voice generation failed",
+        details: error
+      });
+    }
+
+    const audio = Buffer.from(await response.arrayBuffer());
+
+    res.set("Content-Type", "audio/mpeg");
+    res.send(audio);
+
+  } catch (error) {
+    console.error("Voice error:", error);
+    res.status(500).json({ error: "Voice server error" });
+  }
+});
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`ULTRON AI running on port ${PORT}`);
   });
