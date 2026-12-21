@@ -155,8 +155,8 @@ function handleTranscript(transcript){
 transcript=transcript.trim();
 if(!transcript)return;
 
-const appCommand = transcript.match(/(?:open|launch|खोलो|खोल दो)\s*(instagram|whatsapp|youtube|chrome)/i);
-if(appCommand && window.AndroidSpeech){
+const appCommand=transcript.match(/(?:open|launch|खोलो|खोल दो)\s*(instagram|whatsapp|youtube|chrome)/i);
+if(appCommand&&window.AndroidSpeech){
 window.AndroidSpeech.openApp(appCommand[1].toLowerCase());
 return;
 }
@@ -168,11 +168,12 @@ return;
 }
 
 if(!waitingForCommand){
-if(/hey\s*ultron|hey\s*ultra\s*on|ultron|अल्ट्रॉन|अल्ट्रोन/i.test(transcript)){
+if(/hey\s*ultron|hey\s*ultra\s*on|ultron|हे\s*अल्ट्रॉन|है\s*अल्ट्रॉन|अल्ट्रोन/i.test(transcript)){
 waitingForCommand=true;
-addMessage('YES SIR! AT YOUR COMMAND.','ai');
-speak('Yes Sir! At Your Command.');
-const question=transcript.replace(/hey\s*ultron|hey\s*ultra\s*on|हे\s*अल्ट्रॉन|है अल्ट्रॉन/i,'').trim();
+addMessage('जी सर, बताइए।','ai');
+speak('जी सर, बताइए।');
+
+const question=transcript.replace(/hey\s*ultron|hey\s*ultra\s*on|ultron|हे\s*अल्ट्रॉन|है\s*अल्ट्रॉन|अल्ट्रोन/i,'').trim();
 if(question){
 input.value=question;
 waitingForCommand=false;
