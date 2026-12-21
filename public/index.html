@@ -155,6 +155,12 @@ function handleTranscript(transcript){
 transcript=transcript.trim();
 if(!transcript)return;
 
+const appCommand = transcript.match(/(?:open|launch|खोलो|खोल दो)\s*(instagram|whatsapp|youtube|chrome)/i);
+if(appCommand && window.AndroidSpeech){
+window.AndroidSpeech.openApp(appCommand[1].toLowerCase());
+return;
+}
+
 if(!wakeEnabled){
 input.value=transcript;
 form.requestSubmit();

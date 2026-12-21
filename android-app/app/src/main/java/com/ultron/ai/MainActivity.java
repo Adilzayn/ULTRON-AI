@@ -80,6 +80,37 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public void openApp(String appName) {
+            runOnUiThread(() -> {
+                if (appName == null) return;
+                String name = appName.toLowerCase().trim();
+                String packageName = "";
+
+                if (name.contains("instagram")) {
+                    packageName = "com.instagram.android";
+                } else if (name.contains("whatsapp")) {
+                    packageName = "com.whatsapp";
+                } else if (name.contains("youtube")) {
+                    packageName = "com.google.android.youtube";
+                } else if (name.contains("chrome")) {
+                    packageName = "com.android.chrome";
+                }
+
+                if (packageName.isEmpty()) {
+                    Toast.makeText(MainActivity.this, "App not supported", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+
+                Intent launchIntent = getPackageManager().getLaunchIntentForPackage(packageName);
+                if (launchIntent != null) {
+                    startActivity(launchIntent);
+                } else {
+                    Toast.makeText(MainActivity.this, "App not installed", Toast.LENGTH_SHORT).show();
+                }
+            });
+        }
     }
 
     private void startNativeRecognition() {
