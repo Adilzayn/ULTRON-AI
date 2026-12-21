@@ -155,9 +155,10 @@ function handleTranscript(transcript){
 transcript=transcript.trim();
 if(!transcript)return;
 
-const appCommand=transcript.match(/(?:open|launch|खोलो|खोल दो)\s*(instagram|whatsapp|youtube|chrome)/i);
+const appCommand=transcript.match(/(?:open|launch|खोलो|खोल दो|kholo|khol\s*do)\s*(instagram|whatsapp|youtube|chrome|यूट्यूब)|\b(instagram|whatsapp|youtube|chrome)\b\s*(?:open|launch|खोलो|खोल दो|kholo|khol\s*do)|(यूट्यूब)\s*(?:open|launch|खोलो|खोल दो|kholo|khol\s*do)/i);
 if(appCommand&&window.AndroidSpeech){
-window.AndroidSpeech.openApp(appCommand[1].toLowerCase());
+const appName=(appCommand[1]||appCommand[2]||appCommand[3]).toLowerCase();
+window.AndroidSpeech.openApp(appName==="यूट्यूब"?"youtube":appName);
 return;
 }
 
