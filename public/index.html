@@ -107,6 +107,9 @@ async function playNextSpeech() {
 
   isSpeaking = true;
   let audioUrl = null;
+  if (window.AndroidSpeech && window.AndroidSpeech.pauseForAudio) {
+    window.AndroidSpeech.pauseForAudio();
+  }
 
   try {
     const text = speechQueue.shift();
@@ -140,7 +143,11 @@ async function playNextSpeech() {
     if (audioUrl) URL.revokeObjectURL(audioUrl);
     currentAudio = null;
     isSpeaking = false;
-    if (speechQueue.length > 0) playNextSpeech();
+    if (speechQueue.length > 0) {
+      playNextSpeech();
+    } else if (window.AndroidSpeech && window.AndroidSpeech.resumeAfterAudio) {
+      window.AndroidSpeech.resumeAfterAudio();
+    }
   }
 }
 

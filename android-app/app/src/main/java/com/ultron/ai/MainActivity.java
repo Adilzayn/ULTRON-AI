@@ -27,6 +27,7 @@ public class MainActivity extends Activity {
     private SpeechRecognizer speechRecognizer;
     private boolean continuousListening = false;
     private boolean isListening = false;
+    private boolean audioPlaybackActive = false;
     private final Handler handler = new Handler(Looper.getMainLooper());
 
     private void sendResultToWeb(String text) {
@@ -58,10 +59,31 @@ public class MainActivity extends Activity {
                 }
             });
         }
+
+        @JavascriptInterface
+        public void pauseForAudio() {
+            runOnUiThread(() -> {
+                audioPlaybackActive = true;
+                if (speechRecognizer != null) {
+                    speechRecognizer.cancel();
+                    isListening = false;
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void resumeAfterAudio() {
+            runOnUiThread(() -> {
+                audioPlaybackActive = false;
+                if (continuousListening && !audioPlaybackActive) {
+                    startNativeRecognition();
+                }
+            });
+        }
     }
 
     private void startNativeRecognition() {
-        if (isFinishing() || !continuousListening && isListening) return;
+        if (isFinishing() || audioPlaybackActive || (!continuousListening && isListening)) return;
 
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                 != PackageManager.PERMISSION_GRANTED) {
@@ -94,7 +116,7 @@ public class MainActivity extends Activity {
                     @Override
                     public void onError(int error) {
                         isListening = false;
-                        if (continuousListening) {
+                        if (continuousListening && !audioPlaybackActive) {
                             handler.postDelayed(() -> startNativeRecognition(), 1000);
                         }
                     }
@@ -109,7 +131,7 @@ public class MainActivity extends Activity {
                             sendResultToWeb(matches.get(0));
                         }
 
-                        if (continuousListening) {
+                        if (continuousListening && !audioPlaybackActive) {
                             handler.postDelayed(() -> startNativeRecognition(), 700);
                         }
                     }
