@@ -93,13 +93,23 @@ addMessage(item.content,item.role==='user'?'user':'ai');
 addMessage('नमस्ते! मैं ULTRON AI हूँ। आदेश दीजिए।','ai');
 }
 let currentAudio = null;
+let speechQueue = [];
+let isSpeaking = false;
 
-async function speak(text) {
+function speak(text) {
+  if (!text || !String(text).trim()) return;
+  speechQueue.push(String(text).trim());
+  playNextSpeech();
+}
+
+async function playNextSpeech() {
+  if (isSpeaking || speechQueue.length === 0) return;
+
+  isSpeaking = true;
+  let audioUrl = null;
+
   try {
-    if (currentAudio) {
-      currentAudio.pause();
-      currentAudio = null;
-    }
+    const text = speechQueue.shift();
 
     const response = await fetch('/api/speak', {
       method: 'POST',
@@ -114,22 +124,25 @@ async function speak(text) {
     }
 
     const audioBlob = await response.blob();
-    const audioUrl = URL.createObjectURL(audioBlob);
+    audioUrl = URL.createObjectURL(audioBlob);
 
     currentAudio = new Audio(audioUrl);
 
-    currentAudio.onended = () => {
-      URL.revokeObjectURL(audioUrl);
-      currentAudio = null;
-    };
-
-    await currentAudio.play();
+    await new Promise((resolve, reject) => {
+      currentAudio.onended = resolve;
+      currentAudio.onerror = () => reject(new Error('Audio playback failed'));
+      currentAudio.play().catch(reject);
+    });
 
   } catch (error) {
     console.error('Voice error:', error);
+  } finally {
+    if (audioUrl) URL.revokeObjectURL(audioUrl);
+    currentAudio = null;
+    isSpeaking = false;
+    if (speechQueue.length > 0) playNextSpeech();
   }
 }
-
 
 function handleTranscript(transcript){
 transcript=transcript.trim();
