@@ -64,7 +64,7 @@ const mic=document.getElementById('mic');
 const wake=document.getElementById('wake');
 
 let history=[];
-let wakeEnabled=false;
+let wakeEnabled=true;
 let waitingForCommand=false;
 let recognition=null;
 
@@ -110,7 +110,7 @@ async function speak(text) {
     });
 
     if (!response.ok) {
-      throw new Error('ElevenLabs voice failed');
+      throw new Error('Sarvam voice failed');
     }
 
     const audioBlob = await response.blob();
@@ -140,6 +140,12 @@ recognition.interimResults=false;
 mic.addEventListener('click',()=>{
 try{recognition.start();}catch(e){}
 });
+
+if(wakeEnabled){
+wake.textContent='WAKE: ON';
+addMessage('ULTRON सक्रिय है। Hey ULTRON बोलिए।','ai');
+try{recognition.start();}catch(e){console.log('Auto wake start blocked:',e);}
+}
 
 wake.addEventListener('click',()=>{
 wakeEnabled=!wakeEnabled;

@@ -64,7 +64,7 @@ const mic=document.getElementById('mic');
 const wake=document.getElementById('wake');
 
 let history=[];
-let wakeEnabled=false;
+let wakeEnabled=true;
 let waitingForCommand=false;
 let recognition=null;
 
@@ -92,23 +92,43 @@ addMessage(item.content,item.role==='user'?'user':'ai');
 }else{
 addMessage('नमस्ते! मैं ULTRON AI हूँ। आदेश दीजिए।','ai');
 }
+let currentAudio = null;
 
-function speak(text){
-if(!window.speechSynthesis)return;
+async function speak(text) {
+  try {
+    if (currentAudio) {
+      currentAudio.pause();
+      currentAudio = null;
+    }
 
-window.speechSynthesis.cancel();
+    const response = await fetch('/api/speak', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({ text })
+    });
 
-const speech=new SpeechSynthesisUtterance(text);
-speech.lang=/[\u0900-\u097F]/.test(text)?'hi-IN':'en-IN';
-speech.rate=0.88;
-speech.pitch=0.65;
-speech.volume=1;
+    if (!response.ok) {
+      throw new Error('Sarvam voice failed');
+    }
 
-window.speechSynthesis.speak(speech);
+    const audioBlob = await response.blob();
+    const audioUrl = URL.createObjectURL(audioBlob);
+
+    currentAudio = new Audio(audioUrl);
+
+    currentAudio.onended = () => {
+      URL.revokeObjectURL(audioUrl);
+      currentAudio = null;
+    };
+
+    await currentAudio.play();
+
+  } catch (error) {
+    console.error('Voice error:', error);
+  }
 }
-
-const SpeechRecognition=
-window.SpeechRecognition||window.webkitSpeechRecognition;
 
 if(SpeechRecognition){
 

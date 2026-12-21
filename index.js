@@ -76,45 +76,59 @@ app.post("/api/speak", async (req, res) => {
   try {
     const { text } = req.body;
 
-    if (!process.env.ELEVENLABS_API_KEY) {
-      return res.status(500).json({ error: "ElevenLabs API key missing" });
+    if (!process.env.SARVAM_API_KEY) {
+      return res.status(500).json({ error: "Sarvam API key missing" });
     }
 
-    if (!text) {
+    if (!text || !String(text).trim()) {
       return res.status(400).json({ error: "Text required" });
     }
 
-    const response = await fetch(
-      "https://api.elevenlabs.io/v1/text-to-speech/7b9mYhmnp0y2qSH1FnBL?output_format=mp3_44100_128",
-      {
-        method: "POST",
-        headers: {
-          "xi-api-key": process.env.ELEVENLABS_API_KEY,
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          text: String(text),
-          model_id: "eleven_multilingual_v2"
-        })
-      }
-    );
+    const speechText = String(text).trim();
+
+    const languageCode = /[\\u0900-\\u097F]/.test(speechText)
+      ? "hi-IN"
+      : "en-IN";
+
+    const response = await fetch("https://api.sarvam.ai/text-to-speech", {
+      method: "POST",
+      headers: {
+        "api-subscription-key": process.env.SARVAM_API_KEY,
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        text: speechText,
+        model: "bulbul:v4-flash",
+        speaker: languageCode === "hi-IN" ? "kabir_hi_conversational" : "dev_en_conversational",
+        target_language_code: languageCode,
+        pace: 0.95,
+        speech_sample_rate: 44100,
+        output_audio_codec: "mp3"
+      })
+    });
 
     if (!response.ok) {
       const error = await response.text();
-      console.error("ElevenLabs error:", error);
+      console.error("Sarvam error:", error);
       return res.status(response.status).json({
-        error: "Voice generation failed",
+        error: "Sarvam voice generation failed",
         details: error
       });
     }
 
-    const audio = Buffer.from(await response.arrayBuffer());
+    const data = await response.json();
+
+    if (!data.audios || !data.audios[0]) {
+      return res.status(502).json({ error: "Sarvam returned no audio" });
+    }
+
+    const audio = Buffer.from(data.audios[0], "base64");
 
     res.set("Content-Type", "audio/mpeg");
     res.send(audio);
 
   } catch (error) {
-    console.error("Voice error:", error);
+    console.error("Sarvam voice error:", error.message);
     res.status(500).json({ error: "Voice server error" });
   }
 });
