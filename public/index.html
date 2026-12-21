@@ -167,7 +167,7 @@ addMessage('Android Speech Recognition उपलब्ध नहीं है।
 return;
 }
 if(transcript==='__ERROR__')return;
-handleTranscript(transcript);
+addMessage('HEARD: ' + transcript,'ai'); handleTranscript(transcript);
 };
 
 mic.addEventListener('click',()=>{
