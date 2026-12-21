@@ -2,19 +2,137 @@ package com.ultron.ai;
 
 import android.app.Activity;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.Manifest;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.webkit.WebChromeClient;
 import android.webkit.PermissionRequest;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.widget.Toast;
+
+import org.json.JSONObject;
+import java.util.ArrayList;
 
 public class MainActivity extends Activity {
 
     private WebView webView;
-    private PermissionRequest pendingRequest;
+    private SpeechRecognizer speechRecognizer;
+    private boolean continuousListening = false;
+    private boolean isListening = false;
+    private final Handler handler = new Handler(Looper.getMainLooper());
+
+    private void sendResultToWeb(String text) {
+        if (webView != null) {
+            String safeText = JSONObject.quote(text);
+            webView.evaluateJavascript(
+                "if(window.onNativeSpeechResult){window.onNativeSpeechResult(" + safeText + ");}",
+                null
+            );
+        }
+    }
+
+    private class VoiceBridge {
+        @JavascriptInterface
+        public void startListening(boolean continuous) {
+            runOnUiThread(() -> {
+                continuousListening = continuous;
+                startNativeRecognition();
+            });
+        }
+
+        @JavascriptInterface
+        public void stopListening() {
+            runOnUiThread(() -> {
+                continuousListening = false;
+                if (speechRecognizer != null && isListening) {
+                    speechRecognizer.cancel();
+                    isListening = false;
+                }
+            });
+        }
+    }
+
+    private void startNativeRecognition() {
+        if (isFinishing() || !continuousListening && isListening) return;
+
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                != PackageManager.PERMISSION_GRANTED) {
+            Toast.makeText(this, "Microphone permission required",
+                Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            sendResultToWeb("__NOT_AVAILABLE__");
+            return;
+        }
+
+        try {
+            if (speechRecognizer == null) {
+                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(this);
+                speechRecognizer.setRecognitionListener(new RecognitionListener() {
+                    @Override
+                    public void onReadyForSpeech(Bundle params) {
+                        isListening = true;
+                    }
+
+                    @Override public void onBeginningOfSpeech() {}
+                    @Override public void onRmsChanged(float rmsdB) {}
+                    @Override public void onBufferReceived(byte[] buffer) {}
+                    @Override public void onEndOfSpeech() {
+                        isListening = false;
+                    }
+
+                    @Override
+                    public void onError(int error) {
+                        isListening = false;
+                        if (continuousListening) {
+                            handler.postDelayed(() -> startNativeRecognition(), 1000);
+                        }
+                    }
+
+                    @Override
+                    public void onResults(Bundle results) {
+                        isListening = false;
+                        ArrayList<String> matches =
+                            results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+
+                        if (matches != null && !matches.isEmpty()) {
+                            sendResultToWeb(matches.get(0));
+                        }
+
+                        if (continuousListening) {
+                            handler.postDelayed(() -> startNativeRecognition(), 700);
+                        }
+                    }
+
+                    @Override public void onPartialResults(Bundle partialResults) {}
+                    @Override public void onEvent(int eventType, Bundle params) {}
+                });
+            }
+
+            Intent intent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN");
+            intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+
+            isListening = true;
+            speechRecognizer.startListening(intent);
+
+        } catch (Exception e) {
+            isListening = false;
+            sendResultToWeb("__ERROR__");
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -28,29 +146,35 @@ public class MainActivity extends Activity {
         settings.setDomStorageEnabled(true);
         settings.setMediaPlaybackRequiresUserGesture(false);
 
-        webView.setWebViewClient(new WebViewClient());
+        webView.addJavascriptInterface(new VoiceBridge(), "AndroidSpeech");
+
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return !url.startsWith("https://ultron-ai-txoo.onrender.com");
+            }
+        });
 
         webView.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(PermissionRequest request) {
                 runOnUiThread(() -> {
-                    boolean audioRequested = false;
+                    boolean trusted =
+                        "ultron-ai-txoo.onrender.com".equals(request.getOrigin().getHost());
 
+                    boolean audioRequested = false;
                     for (String resource : request.getResources()) {
                         if (resource.equals(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
                             audioRequested = true;
                         }
                     }
 
-                    if (audioRequested &&
+                    if (trusted && audioRequested &&
                         checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                         == PackageManager.PERMISSION_GRANTED) {
-                        request.grant(request.getResources());
-                    } else if (audioRequested) {
-                        pendingRequest = request;
-                        requestPermissions(
-                            new String[]{Manifest.permission.RECORD_AUDIO}, 101
-                        );
+                        request.grant(new String[]{
+                            PermissionRequest.RESOURCE_AUDIO_CAPTURE
+                        });
                     } else {
                         request.deny();
                     }
@@ -62,22 +186,17 @@ public class MainActivity extends Activity {
     }
 
     @Override
-    public void onRequestPermissionsResult(
-        int requestCode, String[] permissions, int[] grantResults
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
-
-        if (requestCode == 101 && pendingRequest != null) {
-            if (grantResults.length > 0 &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-                pendingRequest.grant(pendingRequest.getResources());
-            } else {
-                pendingRequest.deny();
-                Toast.makeText(this, "Microphone permission required",
-                    Toast.LENGTH_LONG).show();
-            }
-            pendingRequest = null;
+    protected void onDestroy() {
+        continuousListening = false;
+        if (speechRecognizer != null) {
+            speechRecognizer.destroy();
+            speechRecognizer = null;
         }
+        if (webView != null) {
+            webView.removeJavascriptInterface("AndroidSpeech");
+            webView.destroy();
+        }
+        super.onDestroy();
     }
 
     @Override

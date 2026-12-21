@@ -130,41 +130,10 @@ async function speak(text) {
   }
 }
 
-if(SpeechRecognition){
 
-recognition=new SpeechRecognition();
-recognition.lang='hi-IN';
-recognition.continuous=false;
-recognition.interimResults=false;
-
-mic.addEventListener('click',()=>{
-try{recognition.start();}catch(e){}
-});
-
-if(wakeEnabled){
-wake.textContent='WAKE: ON';
-addMessage('ULTRON सक्रिय है। Hey ULTRON बोलिए।','ai');
-try{recognition.start();}catch(e){console.log('Auto wake start blocked:',e);}
-}
-
-wake.addEventListener('click',()=>{
-wakeEnabled=!wakeEnabled;
-waitingForCommand=false;
-
-if(wakeEnabled){
-wake.textContent='WAKE: ON';
-addMessage('ULTRON सक्रिय है। Hey ULTRON बोलिए।','ai');
-try{recognition.start();}catch(e){}
-}else{
-wake.textContent='WAKE: OFF';
-recognition.stop();
-addMessage('Wake Mode बंद।','ai');
-}
-});
-
-recognition.onresult=(event)=>{
-const transcript=
-event.results[event.results.length-1][0].transcript.trim();
+function handleTranscript(transcript){
+transcript=transcript.trim();
+if(!transcript)return;
 
 if(!wakeEnabled){
 input.value=transcript;
@@ -177,11 +146,7 @@ if(/hey\s*ultron|hey\s*ultra\s*on|ultron|अल्ट्रॉन|अल्ट�
 waitingForCommand=true;
 addMessage('YES SIR! AT YOUR COMMAND.','ai');
 speak('Yes Sir! At Your Command.');
-
-const question=transcript.replace(
-/hey\s*ultron|hey\s*ultra\s*on|हे\s*अल्ट्रॉन|है अल्ट्रॉन/i,''
-).trim();
-
+const question=transcript.replace(/hey\s*ultron|hey\s*ultra\s*on|हे\s*अल्ट्रॉन|है अल्ट्रॉन/i,'').trim();
 if(question){
 input.value=question;
 waitingForCommand=false;
@@ -193,20 +158,81 @@ input.value=transcript;
 waitingForCommand=false;
 form.requestSubmit();
 }
-};
-
-recognition.onerror=()=>{
-if(wakeEnabled){
-addMessage('आवाज़ सुनने में समस्या हुई। दोबारा बोलिए।','ai');
 }
+
+if(window.AndroidSpeech){
+window.onNativeSpeechResult=(transcript)=>{
+if(transcript==='__NOT_AVAILABLE__'){
+addMessage('Android Speech Recognition उपलब्ध नहीं है।','ai');
+return;
+}
+if(transcript==='__ERROR__')return;
+handleTranscript(transcript);
 };
 
-recognition.onend=()=>{
+mic.addEventListener('click',()=>{
+window.AndroidSpeech.stopListening();
+window.AndroidSpeech.startListening(wakeEnabled);
+});
+
 if(wakeEnabled){
-setTimeout(()=>{
+wake.textContent='WAKE: ON';
+addMessage('ULTRON सक्रिय है। Hey ULTRON बोलिए।','ai');
+window.AndroidSpeech.startListening(true);
+}
+
+wake.addEventListener('click',()=>{
+wakeEnabled=!wakeEnabled;
+waitingForCommand=false;
+if(wakeEnabled){
+wake.textContent='WAKE: ON';
+addMessage('ULTRON सक्रिय है। Hey ULTRON बोलिए।','ai');
+window.AndroidSpeech.startListening(true);
+}else{
+wake.textContent='WAKE: OFF';
+window.AndroidSpeech.stopListening();
+addMessage('Wake Mode बंद।','ai');
+}
+});
+
+}else if(SpeechRecognition){
+recognition=new SpeechRecognition();
+recognition.lang='hi-IN';
+recognition.continuous=false;
+recognition.interimResults=false;
+
+mic.addEventListener('click',()=>{
 try{recognition.start();}catch(e){}
-},700);
+});
+
+if(wakeEnabled){
+wake.textContent='WAKE: ON';
+addMessage('ULTRON सक्रिय है। Hey ULTRON बोलिए।','ai');
+try{recognition.start();}catch(e){}
 }
+
+wake.addEventListener('click',()=>{
+wakeEnabled=!wakeEnabled;
+waitingForCommand=false;
+if(wakeEnabled){
+wake.textContent='WAKE: ON';
+addMessage('ULTRON सक्रिय है। Hey ULTRON बोलिए।','ai');
+try{recognition.start();}catch(e){}
+}else{
+wake.textContent='WAKE: OFF';
+recognition.stop();
+addMessage('Wake Mode बंद।','ai');
+}
+});
+
+recognition.onresult=(event)=>{
+handleTranscript(event.results[event.results.length-1][0].transcript);
+};
+recognition.onerror=()=>{
+if(wakeEnabled)addMessage('आवाज़ सुनने में समस्या हुई। दोबारा बोलिए।','ai');
+};
+recognition.onend=()=>{
+if(wakeEnabled)setTimeout(()=>{try{recognition.start();}catch(e){}},700);
 };
 
 }else{
