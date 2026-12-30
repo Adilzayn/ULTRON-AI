@@ -1,4 +1,5 @@
-🤖 ULTRON AI
+![ULTRON AI Banner](file_000000008a749211a759ce16e1838f72.png)
+🤖  ULTRON AI
 
 Your Personal AI Assistant
 
